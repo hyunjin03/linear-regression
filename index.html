@@ -93,6 +93,11 @@
       <label class="toggle"><input type="checkbox" id="viewCost" checked> 위치·경로 표시</label>
       <span class="seg speed" role="group" aria-label="학습 속도"><button data-k="1" aria-pressed="true">1×</button><button data-k="5" aria-pressed="false">5×</button><button data-k="20" aria-pressed="false">20×</button></span>
     </div>
+    <div class="next" aria-live="off">
+      <p class="next-t">다음 한 걸음 <span class="sub">w ← w − α·∇cost</span></p>
+      <p class="next-row"><span><var>w</var>₁ ←</span><span id="nextW"></span></p>
+      <p class="next-row"><span><var>w</var>₀ ←</span><span id="nextB"></span></p>
+    </div>
   </section>
 
   <section class="card res" aria-labelledby="r-title">

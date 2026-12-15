@@ -155,6 +155,15 @@ var{font-family:"STIX Two Text","Times New Roman",serif; font-style:italic}
 .btn.primary{background:var(--hyp); color:var(--on-hyp); border-color:var(--hyp); font-weight:700}
 .btn.stop{color:var(--bad)}
 .opt{display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:6px 10px}
+/* 다음 한 걸음: 조작 카드 남는 자리 아래쪽에 */
+.next{margin-top:auto; padding:9px 12px; background:var(--well); border:1px solid var(--line); border-radius:10px}
+.next p{margin:0}
+.next-t{font-size:12.5px; color:var(--muted); margin-bottom:4px!important}
+.next-row{display:flex; flex-wrap:wrap; column-gap:4px; font-size:13px; line-height:1.7; letter-spacing:-.2px}
+#nextW,#nextB{display:contents}
+.next-row .v{color:var(--ink); font-weight:700}
+.next-row .a{color:var(--hyp)}
+.next-row .g{color:var(--cost)}
 .toggle{display:flex; gap:8px; align-items:center; color:var(--muted); font-size:13.5px; cursor:pointer}
 .toggle input{width:18px; height:18px; accent-color:var(--hyp)}
 
@@ -214,6 +223,7 @@ var{font-family:"STIX Two Text","Times New Roman",serif; font-style:italic}
   .ctrl,.res{gap:6px}
   .card-head{min-height:26px; margin-bottom:0}
   .btn{min-height:38px} .eq{padding:6px 10px}
+  .next{padding:6px 10px} .next-row{font-size:12.5px; line-height:1.5}
 }
 /* 태블릿: 2단, 스크롤 허용 */
 @media (max-width:1180px){

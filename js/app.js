@@ -293,6 +293,7 @@ function main(){
     $('gradLen').textContent = '크기 ' + Math.hypot(g.dw, g.db).toFixed(3);
     syncSlider($('sW'), w);
     syncSlider($('sB'), b);
+    showNextStep(g);
 
     /* 데이터 그래프 */
     const nr = regRange();
@@ -309,6 +310,14 @@ function main(){
       const t = moving3d(), idx = [G3.path, G3.now, G3.shadow, G3.drop];
       P.restyle('graph3', { x: idx.map(i => t[i].x), y: idx.map(i => t[i].y), z: idx.map(i => t[i].z) }, idx);
     }
+  }
+
+  /* 다음 한 걸음: 지금 값으로 w ← w − α·∂cost/∂w 를 숫자로 풀어 보여 줌 */
+  function showNextStep(g){
+    const n = v => v.toFixed(3), sgn = v => v < 0 ? '(' + n(v) + ')' : n(v);
+    const row = (v, d) => '<span><span class="v">' + n(v) + '</span> − <span class="a">' + eta + '</span>×<span class="g">' + sgn(d) + '</span></span><span>= <span class="v">' + n(v - eta*d) + '</span></span>';
+    $('nextW').innerHTML = row(w, g.dw);
+    $('nextB').innerHTML = row(b, g.db);
   }
 
   /* COST 변화 그래프 (캔버스) */
@@ -424,7 +433,7 @@ function main(){
                            : eta === 0.01 ? '원본과 같은 값이에요'
                            : eta < 0.01 ? '작을수록 느리지만 안정적이에요' : '클수록 빨라요 · 너무 크면 발산';
   }
-  $('sA').addEventListener('input', syncAlpha);
+  $('sA').addEventListener('input', () => { syncAlpha(); showNextStep(gradAt(w, b)); });
 
   /* 학습 속도 (Sin 데이터는 α = 0.01에서 느려서 5×로 시작) */
   function setSpeed(k){
