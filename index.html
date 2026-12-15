@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>선형회귀 학습 시각화</title>
+<meta name="claude:search" content="선형회귀를 한 화면에서 직접 돌려 보는 인터랙티브 학습 페이지. 두 슬라이더로 기울기와 절편을 바꿔 직선을 데이터에 맞추고, 등고선·3D 비용 함수 위의 기울기 벡터장과 경사하강법 학습 경로를 본다. 어두운 계기판 스타일에 청록 직선과 주황 데이터 점, 이론 정리 패널이 있다. Linear regression, gradient descent visualizer.">
+<meta name="description" content="슬라이더로 직선을 맞추고, 비용 함수와 경사하강법이 최적의 직선을 찾아가는 과정을 한 화면에서 보는 선형회귀 학습 페이지">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 48 48%22%3E%3Crect width=%2248%22 height=%2248%22 rx=%2210%22 fill=%22%230e1215%22/%3E%3Cpath d=%22M9 37L39 11%22 stroke=%22%232dd4bf%22 stroke-width=%224%22 stroke-linecap=%22round%22/%3E%3Ccircle cx=%2216%22 cy=%2236%22 r=%223.5%22 fill=%22%23f59e0b%22/%3E%3Ccircle cx=%2226%22 cy=%2219%22 r=%223.5%22 fill=%22%23f59e0b%22/%3E%3Ccircle cx=%2234%22 cy=%2222%22 r=%223.5%22 fill=%22%23f59e0b%22/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&family=STIX+Two+Text:ital@1&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<script src="js/app.js" defer></script>
+</head>
+<body>
+<!-- 머리말: 제목 · 데이터 탭 · 상태 -->
+<header class="top">
+  <div class="brand">
+    <svg class="logo" width="34" height="34" viewBox="0 0 48 48" aria-hidden="true">
+      <rect x="1.5" y="1.5" width="45" height="45" rx="10" fill="none" stroke="#e9eef2" stroke-width="3"/>
+      <path d="M9 37L39 11" stroke="#2dd4bf" stroke-width="3.5" stroke-linecap="round"/>
+      <circle cx="16" cy="36" r="3.3" fill="#f59e0b"/><circle cx="26" cy="19" r="3.3" fill="#f59e0b"/><circle cx="34" cy="22" r="3.3" fill="#f59e0b"/>
+    </svg>
+    <div>
+      <h1>선형회귀 학습 시각화</h1>
+      <p>직선을 직접 맞춰 보고, 경사하강법이 가장 좋은 직선을 찾아가는 과정을 보는 페이지</p>
+    </div>
+  </div>
+  <nav class="tabs" role="tablist" aria-label="데이터">
+    <button role="tab" data-set="line" aria-selected="true">Linear 데이터</button>
+    <button role="tab" data-set="sin" aria-selected="false">Sin 데이터</button>
+  </nav>
+  <div id="status" class="chip" role="status">대기 중</div>
+</header>
+
+<!-- 원리 한 줄 -->
+<div class="rule">
+  <ol>
+    <li><b>예측</b><span><var>h</var>(<var>x</var>) = <var>w</var>₁<var>x</var> + <var>w</var>₀</span></li>
+    <li class="to" aria-hidden="true">→</li>
+    <li><b>비용</b><span>cost = ½ Σ(<var>h</var> − <var>y</var>)²</span></li>
+    <li class="to" aria-hidden="true">→</li>
+    <li><b>학습</b><span><var>w</var> ← <var>w</var> − α·∇cost</span></li>
+    <li class="note">강의 표기 <var>w</var>₁ = <var>W</var>, <var>w</var>₀ = <var>b</var></li>
+  </ol>
+  <button class="open" id="openTheory" aria-haspopup="dialog">이론 정리 보기</button>
+</div>
+
+<!-- 작업 영역 -->
+<main class="work">
+  <section class="card reg" aria-labelledby="g1-title">
+    <div class="card-head">
+      <h2 id="g1-title">데이터와 직선 <label class="best"><input type="checkbox" id="showBest"> 정답 직선 <i class="lg-best"></i></label></h2>
+      <span class="legend"><span><i class="lg-line"></i>직선 <var>h</var>(<var>x</var>)</span><span><i class="lg-dot"></i>데이터 <var>y</var></span><span><i class="lg-err"></i>오차 <var>h</var> − <var>y</var></span></span>
+    </div>
+    <div id="graph1" class="plot"><p class="plotmsg">그래프 불러오는 중…</p></div>
+  </section>
+
+  <section class="card cst" aria-labelledby="g2-title">
+    <div class="card-head">
+      <h2 id="g2-title">비용 함수 <span class="hint">그래프를 누르면 그 자리에서 시작</span></h2>
+      <span class="seg" role="group" aria-label="보기 방식"><button id="v2d" aria-pressed="true">등고선</button><button id="v3d" aria-pressed="false">3D</button></span>
+    </div>
+    <div id="graph2" class="plot"><p class="plotmsg">그래프 불러오는 중…</p></div>
+    <div id="graph3" class="plot" hidden></div>
+    <p class="legend under"><span><i class="lg-grad"></i>cost 낮음 → 높음</span><span><i class="lg-arrow"></i>−∇cost (내려가는 방향)</span><span><i class="lg-line"></i>학습 경로</span><span><i class="lg-ring"></i>현재 (<var>w</var>₁, <var>w</var>₀)</span><span><i class="lg-min"></i>최솟값</span><span id="lg3d" hidden>바닥은 등고선 지도, 흰 선은 경로 그림자 · 끌어서 회전</span></p>
+  </section>
+
+  <section class="card ctrl" aria-labelledby="c-title">
+    <div class="card-head"><h2 id="c-title">직선 조작</h2><button class="link" id="reset">↺ 초기화</button></div>
+    <div class="sl">
+      <div class="sl-head"><label for="sW"><var>w</var>₁ 기울기 (<var>W</var>)</label><output id="wOut" for="sW">0</output></div>
+      <input type="range" id="sW" min="-2.5" max="2.5" step="0.002" value="0">
+      <div class="sl-scale"><span>−2.5</span><span>0</span><span>2.5</span></div>
+    </div>
+    <div class="sl">
+      <div class="sl-head"><label for="sB"><var>w</var>₀ 절편 (<var>b</var>)</label><output id="bOut" for="sB">0</output></div>
+      <input type="range" id="sB" min="-2" max="2" step="0.002" value="0">
+      <div class="sl-scale"><span>−2</span><span>0</span><span>2</span></div>
+    </div>
+    <div class="sl alpha" id="alphaBox">
+      <div class="sl-head"><label for="sA">학습률 α</label><output id="aOut" for="sA">0.01</output></div>
+      <input type="range" id="sA" min="0" max="10" step="1" value="3">
+      <div class="sl-note" id="aNote">원본과 같은 값이에요</div>
+    </div>
+    <div class="btns">
+      <button class="btn primary" id="learn">Learn</button>
+      <button class="btn stop" id="stop">Stop</button>
+      <button class="btn" id="random">Random</button>
+    </div>
+    <div class="opt">
+      <label class="toggle"><input type="checkbox" id="viewCost" checked> 위치·경로 표시</label>
+      <span class="seg speed" role="group" aria-label="학습 속도"><button data-k="1" aria-pressed="true">1×</button><button data-k="5" aria-pressed="false">5×</button><button data-k="20" aria-pressed="false">20×</button></span>
+    </div>
+  </section>
+
+  <section class="card res" aria-labelledby="r-title">
+    <div class="card-head"><h2 id="r-title">결과</h2></div>
+    <p class="eq" id="eqOut"><var>h</var>(<var>x</var>) = 0<var>x</var> + 0</p>
+    <dl class="stats">
+      <div class="stat cost"><dt>COST ½Σ(h−y)²</dt><dd id="costOut">0.000</dd></div>
+      <div class="stat"><dt>MSE (강의 기준)</dt><dd id="mseOut">0.000</dd></div>
+      <div class="stat grad"><dt>기울기 ∇cost</dt><dd><span id="gradOut">(0, 0)</span> <span class="sub" id="gradLen"></span></dd></div>
+    </dl>
+  </section>
+
+  <section class="card sparkc" aria-labelledby="sp-title">
+    <div class="card-head"><h2 id="sp-title">COST 변화 <span class="sub" id="iterOut">· 반복 0회</span></h2></div>
+    <canvas class="spark" id="spark" aria-label="cost 변화 그래프"></canvas>
+  </section>
+</main>
+
+<!-- 출처 -->
+<footer class="foot">
+  <span>원본: <a href="https://metamath1.github.io/noviceml/linreg.html" target="_blank" rel="noopener">metamath1 · noviceml Linear Regression</a> · 그래프: Plotly.js · 컴퓨터비전 13장 기계학습(선형회귀) 연계</span>
+  <span><b>김현진</b> · 동의대학교 응용소프트웨어공학과</span>
+</footer>
+
+<!-- 이론 정리 패널 -->
+<div class="scrim" id="scrim" hidden>
+  <section class="drawer" role="dialog" aria-modal="true" aria-labelledby="th-title">
+    <div class="dhead"><h2 id="th-title">이론 정리 · 여섯 단계</h2><button class="x" id="closeTheory" aria-label="닫기">✕</button></div>
+    <div class="steps" role="tablist" aria-label="이론 단계">
+      <button role="tab"><span class="n">1</span><span class="t">좋은 직선</span></button>
+      <button role="tab"><span class="n">2</span><span class="t">오차</span></button>
+      <button role="tab"><span class="n">3</span><span class="t">비용 함수</span></button>
+      <button role="tab"><span class="n">4</span><span class="t">최솟값</span></button>
+      <button role="tab"><span class="n">5</span><span class="t">경사하강법</span></button>
+      <button role="tab"><span class="n">6</span><span class="t">딥러닝</span></button>
+    </div>
+    <div class="dbody">
+      <div class="pane">
+        <div>
+          <h3>점들과 가장 친한 직선은?</h3>
+          <p>어린아이에게 “점들과 가장 친할 것 같은 곧은 선을 하나 그려 봐”라고 하면 눈대중으로 꽤 잘 그립니다. 그런데 컴퓨터는 눈대중을 할 수 없어요. 어떤 직선이 “잘 그린” 직선인지 숫자로 판단할 기준이 필요합니다.</p>
+          <p>직선은 <var>h</var>(<var>x</var>) = <var>w</var>₁<var>x</var> + <var>w</var>₀로 나타내므로, 직선 하나를 고른다는 것은 기울기 <var>w</var>₁과 절편 <var>w</var>₀, 두 숫자를 고르는 일이에요. 이 두 숫자를 데이터로부터 스스로 찾아내는 것이 머신러닝의 <b>학습</b>입니다.</p>
+        </div>
+        <div class="pbox">
+          <div class="k">용어</div>
+          <p><var>x</var>: 입력, <var>y</var>: 정답(label), <var>h</var>(<var>x</var>): 직선이 예측한 값(가설), <var>w</var>₁, <var>w</var>₀: 학습으로 찾을 매개변수</p>
+          <p><b>강의 표기</b> <var>H</var>(<var>x</var>) = <var>Wx</var> + <var>b</var> (H: hypothesis). 기울기 <var>W</var>는 가중치(weight), <var>b</var>는 편향(bias)이며 이 페이지의 <var>w</var>₁ = <var>W</var>, <var>w</var>₀ = <var>b</var>예요.</p>
+          <p class="see"><b>화면에서 확인</b> <var>w</var>₁ 막대를 움직이면 직선이 (0, <var>w</var>₀)를 중심으로 회전하고, <var>w</var>₀ 막대를 움직이면 기울기는 그대로 위아래로 평행이동해요. 두 막대로 직선을 직접 맞춰 보세요.</p>
+        </div>
+      </div>
+
+      <div class="pane">
+        <div>
+          <h3>“좋다”의 기준: 오차 제곱</h3>
+          <p>각 점에서 직선까지의 세로 거리 <var>h</var>(<var>x</var><sub>i</sub>) − <var>y</var><sub>i</sub>가 그 점의 오차예요. 오차를 제곱해 모두 더하고 절반으로 나눈 값을 <b>비용(cost)</b>이라고 하고, 이 값이 작을수록 좋은 직선입니다. ½을 곱하는 이유는 5단계에서 미분할 때 식이 깔끔해지기 때문이에요.</p>
+          <p>제곱하는 이유는 위로 벗어난 오차(+)와 아래로 벗어난 오차(−)가 서로 지워지지 않게 하고, 크게 벗어난 점에 더 큰 벌점을 주기 위해서예요. 그래프에서 각 점과 직선 사이의 세로 간격이 클수록 비용이 커집니다.</p>
+        </div>
+        <div class="pbox">
+          <span class="eqline">cost = ½ Σ (<var>h</var>(<var>x</var><sub>i</sub>) − <var>y</var><sub>i</sub>)²</span>
+          <p><b>예제</b> 점 (0, 0), (1, 2), (2, 3)에 직선 <var>h</var>(<var>x</var>) = <var>x</var> + 1을 그리면 오차는 1, 0, 0이므로 cost = ½ × (1² + 0² + 0²) = 0.5입니다.</p>
+          <p><b>강의의 평균 제곱 오차(MSE)</b> 강의에서는 합 대신 평균을 써요.</p>
+          <span class="eqline">MSE = cost(<var>W</var>, <var>b</var>) = (1/<var>m</var>) Σ (<var>H</var>(<var>x</var><sub>i</sub>) − <var>y</var><sub>i</sub>)²</span>
+          <p>X = [1, 2, 3], y = [1, 2, 3]일 때<br>· <var>W</var> = 0, <var>b</var> = 5 → <var>H</var> = [5, 5, 5], MSE = (4² + 3² + 2²) / 3 ≈ 9.67<br>· <var>W</var> = 1/2, <var>b</var> = 0 → <var>H</var> = [1/2, 1, 3/2], MSE ≈ 1.167<br>· <var>W</var> = 1, <var>b</var> = 0 → <var>H</var> = [1, 2, 3], MSE = 0 (종료)</p>
+          <p>½Σ와 MSE는 상수배(cost = <var>m</var>/2 × MSE)만 다르기 때문에 최솟값이 되는 <var>W</var>, <var>b</var>는 같아요.</p>
+          <p class="see"><b>화면에서 확인</b> 데이터 10개의 오차 제곱을 모두 더해 절반으로 나누면 결과 카드의 COST, 10으로 나누면(평균) MSE예요. 데이터 그래프의 <b>빨간 점선</b>이 각 점의 오차 <var>h</var> − <var>y</var>이고, 점에 마우스를 올리면 오차와 그 제곱이 숫자로 나와요. 직선을 움직여 점선이 짧아지면 두 값이 함께 줄어드는 걸 보세요.</p>
+        </div>
+      </div>
+
+      <div class="pane">
+        <div>
+          <h3><var>w</var>₁, <var>w</var>₀를 넣으면 cost가 나오는 함수</h3>
+          <p>cost는 <var>w</var>₁, <var>w</var>₀ 두 숫자를 넣으면 숫자 하나가 나오는 함수예요. 날씨 지도에서 (위도, 경도)를 넣으면 기온이 나오는 것과 같습니다. 부산 (35, 129)를 넣으면 그곳 기온이 나오듯, (<var>w</var>₁, <var>w</var>₀)를 넣으면 cost가 나와요.</p>
+          <p>그래서 평면 위에 cost의 높낮이를 지도처럼 그릴 수 있어요. 이것이 비용 함수 그래프이고, 그 위의 점 하나가 데이터 그래프의 직선 하나에 대응합니다. 매개변수가 1개면 곡선, 2개면 곡면이 되고, 3개 이상이면 그릴 수는 없지만 원리는 같아요.</p>
+        </div>
+        <div class="pbox">
+          <p><b>예제</b> 앞의 세 점으로 cost를 전개하면 <var>w</var>₁, <var>w</var>₀에 대한 2차식입니다.</p>
+          <span class="eqline">cost = ½ (5<var>w</var>₁² + 3<var>w</var>₀² + 6<var>w</var>₁<var>w</var>₀ − 16<var>w</var>₁ − 10<var>w</var>₀ + 13)</span>
+          <p>2차식이라 아래로 볼록한 그릇 모양이고, 등고선은 그릇을 위에서 내려다본 모습이에요.</p>
+          <p class="see"><b>화면에서 확인</b> 비용 함수 그래프의 가로축이 <var>w</var>₁, 세로축이 <var>w</var>₀예요. <var>w</var>₁ 막대만 움직이면 점이 가로로, <var>w</var>₀ 막대만 움직이면 세로로 움직입니다. <b>3D</b> 버튼을 누르면 같은 cost를 높이로 그린 그릇 모양 곡면을 끌어서 돌려 볼 수 있어요.</p>
+        </div>
+      </div>
+
+      <div class="pane">
+        <div>
+          <h3>그릇의 바닥: 편미분이 0인 곳</h3>
+          <p>가장 좋은 직선은 그릇의 가장 낮은 곳이에요. 바닥에서는 어느 방향으로도 기울기가 0입니다. <var>w</var>₀를 고정하고 <var>w</var>₁만 바꾸면 cost는 포물선을 그리고, 그 바닥에서 접선이 수평이 돼요.</p>
+          <p>그래서 두 편미분 ∂cost/∂<var>w</var>₁과 ∂cost/∂<var>w</var>₀가 동시에 0이 되는 곳을 찾으면 됩니다. 매개변수가 몇 개 안 될 때는 이렇게 연립방정식을 풀어 바로 답을 구할 수 있어요.</p>
+        </div>
+        <div class="pbox">
+          <p><b>예제</b> 앞의 식을 편미분해 0으로 놓으면(½은 0과 곱해지므로 생략):</p>
+          <span class="eqline">10<var>w</var>₁ + 6<var>w</var>₀ − 16 = 0, &nbsp; 6<var>w</var>₁ + 6<var>w</var>₀ − 10 = 0</span>
+          <p>두 식을 빼면 4<var>w</var>₁ = 6이므로 <var>w</var>₁ = 3/2, <var>w</var>₀ = 1/6. 구하는 직선은 <var>h</var>(<var>x</var>) = 1.5<var>x</var> + 1/6이고 cost는 1/12 ≈ 0.083으로, <var>x</var> + 1(0.5)보다 좋아요.</p>
+          <p class="see"><b>화면에서 확인</b> 두 막대를 움직여 COST 값이 가장 작아지는 곳을 찾아보세요. 점이 등고선의 가장 안쪽 고리로 들어가는 것을 볼 수 있어요. 비용 함수의 <b>초록 ◆</b>가 위 연립방정식의 답(편미분이 0인 곳)이고, 데이터 그래프에서 <b>정답 직선</b>을 켜면 그 직선이 초록 점선으로 나와요.</p>
+        </div>
+      </div>
+
+      <div class="pane">
+        <div>
+          <h3>매개변수가 수십만 개라면? 경사하강법</h3>
+          <p>딥러닝 모델은 매개변수가 수십만 개 이상이라 연립방정식을 풀 수 없어요. 대신 아무 곳에서 출발해, 그 자리의 기울기(편미분)를 보고 내리막 방향으로 조금씩 이동하기를 반복합니다. 안개 낀 산에서 발밑 경사만 보고 골짜기로 내려가는 것과 같아요.</p>
+          <p>한 번에 얼마나 이동할지 정하는 값이 <b>학습률</b> α예요. 너무 작으면 아주 오래 걸리고, 너무 크면 골짜기를 넘나들다 오히려 멀어집니다(발산).</p>
+        </div>
+        <div class="pbox">
+          <span class="eqline"><var>w</var>₁ ← <var>w</var>₁ − α·∂cost/∂<var>w</var>₁, &nbsp; <var>w</var>₀ ← <var>w</var>₀ − α·∂cost/∂<var>w</var>₀</span>
+          <p><b>강의의 학습 순서</b><br>① <var>W</var>, <var>b</var> 초기값은 random (Random 버튼)<br>② <var>H</var> = <var>Wx</var> + <var>b</var>로 예측값 계산 → 정답과 달라 오류 발생<br>③ 오류를 줄이는 방향으로 <var>W</var>, <var>b</var> 수정<br>④ ②로 돌아가 반복, 오류가 최소가 되면 stop (Learn 버튼)</p>
+          <p>미분값이 −이면 그래프의 왼쪽이라 <var>W</var>를 키우고(<var>W</var> − (−)), +이면 오른쪽이라 <var>W</var>를 줄여요(<var>W</var> − (+)). 그래서 식에 빼기(−)가 들어갑니다.</p>
+          <p><b>예제</b> 점 (0, 1), (1, 2), (2, 3)에서 <var>w</var>₁ = 0, <var>w</var>₀ = 2로 출발하면 오차는 1, 0, −1이에요. cost = ½Σ오차²를 미분하면 ½과 지수 2가 약분되어 ∂cost/∂<var>w</var>₁ = Σ(오차·<var>x</var>) = −2, ∂cost/∂<var>w</var>₀ = Σ오차 = 0이 됩니다. α = 0.1이면 다음 위치는 <var>w</var>₁ = 0 − 0.1 × (−2) = 0.2, <var>w</var>₀ = 2입니다.</p>
+          <p class="see"><b>화면에서 확인</b> 등고선 위에 깔린 흰 화살표들이 그 자리의 −∇cost, 즉 가장 빨리 내려가는 방향이에요(벡터장). 화살표는 항상 등고선과 직각이고, 바닥에서 멀수록(기울기가 클수록) 길어요. Random을 누른 뒤 Learn을 누르면 점이 화살표 흐름을 따라 한 걸음씩 이동하며 청록 선으로 경로를 남기고, 바닥에 가까워질수록 걸음이 짧아져요. 기본 α는 원본과 같은 0.01이고, 조작판의 학습률 막대로 바꿔 볼 수 있어요. Linear 데이터는 α가 약 0.2, Sin 데이터는 약 0.16을 넘으면 점이 바닥을 넘나들며 멀어지는 <b>발산</b>을 직접 볼 수 있어요.</p>
+        </div>
+      </div>
+
+      <div class="pane">
+        <div>
+          <h3>실전 데이터와 딥러닝으로</h3>
+          <p>실제 문제의 훈련 데이터는 (입력, 정답) 쌍이 아주 많아요. 손글씨 이미지(입력)와 그 숫자(정답 label)처럼요. 그리고 직선 하나로는 설명되지 않는 경우가 대부분이라, 모델을 이차식, 사차식, 신경망처럼 매개변수가 더 많은 함수로 바꿉니다.</p>
+          <p>그래도 뼈대는 그대로예요. 모델의 출력과 정답의 차이로 비용(손실) 함수를 만들고, 경사하강법으로 그 값을 줄여 나갑니다. 데이터가 많으면 전체를 여러 번 반복(epoch, iteration)해 보고, 한 번에 일부(batch)씩 나눠 계산해요.</p>
+        </div>
+        <div class="pbox">
+          <p class="see flat"><b>화면에서 확인</b> 위에서 Sin 데이터로 바꾸고 Learn을 눌러 보세요. 학습이 끝나도 점들과 직선 사이가 크게 벌어져 있고 COST도 크게 남아요. 직선이라는 모델의 한계이고, 이것이 곡선이나 신경망처럼 더 복잡한 모델이 필요한 이유입니다.</p>
+        </div>
+      </div>
+    </div>
+    <div class="dnav">
+      <button class="btn" id="tPrev">◀ 이전</button>
+      <button class="btn" id="tNext">다음 ▶</button>
+    </div>
+  </section>
+</div>
+
+</body>
+</html>
